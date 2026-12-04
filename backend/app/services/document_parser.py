@@ -133,7 +133,7 @@ def _load_gcs_bytes(gcs_uri: str) -> tuple[bytes, str]:
 
 
 class DocumentParser:
-    def __init__(self, model: str = "claude-sonnet-4-5") -> None:
+    def __init__(self, model: str = "claude-sonnet-4-6") -> None:
         self.model = model
         self.client = Anthropic(api_key=os.environ.get("ANTHROPIC_API_KEY"))
 

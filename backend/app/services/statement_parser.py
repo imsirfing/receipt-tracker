@@ -214,7 +214,7 @@ def parse_csv_statement(
 
 
 class StatementParser:
-    def __init__(self, model: str = "claude-sonnet-4-5") -> None:
+    def __init__(self, model: str = "claude-sonnet-4-6") -> None:
         self.model = model
         self.client = Anthropic(api_key=os.environ.get("ANTHROPIC_API_KEY"))
 

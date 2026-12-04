@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
-import { BarChart3, ClipboardList, Copy, FileText, GitCompare, LogOut, MessageSquare, Receipt, RefreshCw, Search, ShieldCheck, Tag, Wallet } from "lucide-react";
+import { BarChart3, ClipboardList, Copy, FileText, GitCompare, LogOut, MessageSquare, MoreHorizontal, Receipt, RefreshCw, Search, ShieldCheck, Tag, Wallet, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "../auth-context";
 import { triggerIngest, getIngestStatus, listPending, getMe, listDuplicateCandidates } from "../api";
@@ -159,49 +159,147 @@ export default function Layout() {
         <Outlet />
       </main>
       {/* Mobile bottom nav */}
-      <nav className="fixed bottom-0 left-0 right-0 md:hidden bg-white border-t border-slate-200 flex z-40">
-        {nav.map(({ to, label, icon: Icon }) => {
+      <MobileNav
+        nav={nav}
+        pendingCount={pendingCount}
+        duplicateCount={duplicateCount}
+        syncing={syncing}
+        onSync={handleSync}
+        onSignOut={() => signOut()}
+      />
+    </div>
+  );
+}
+
+// ─── Mobile bottom nav with "More" drawer ───────────────────────────────────
+
+const PRIMARY_LABELS = ["Dashboard", "Review", "Receipts", "Reports"];
+
+interface NavItem {
+  to: string;
+  label: string;
+  icon: React.ElementType;
+  writeOnly?: boolean;
+  ownerOnly?: boolean;
+}
+
+interface MobileNavProps {
+  nav: NavItem[];
+  pendingCount: number;
+  duplicateCount: number;
+  syncing: boolean;
+  onSync: () => void;
+  onSignOut: () => void;
+}
+
+function MobileNav({ nav, pendingCount, duplicateCount, syncing, onSync, onSignOut }: MobileNavProps) {
+  const location = useLocation();
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  const primaryNav = nav.filter(item => PRIMARY_LABELS.includes(item.label));
+  const secondaryNav = nav.filter(item => !PRIMARY_LABELS.includes(item.label));
+
+  // Close sheet on route change
+  useEffect(() => { setMoreOpen(false); }, [location.pathname]);
+
+  const hasMoreBadge = secondaryNav.some(n => n.label === "Duplicates") && duplicateCount > 0;
+
+  return (
+    <>
+      {/* Backdrop + sheet — only mounted when open */}
+      {moreOpen && (
+        <>
+          <div
+            className="fixed inset-0 z-40 md:hidden"
+            onClick={() => setMoreOpen(false)}
+          />
+          <div className="fixed left-0 right-0 bottom-[57px] z-50 md:hidden bg-white rounded-t-2xl shadow-2xl border-t border-slate-200">
+            <div className="flex items-center justify-between px-5 pt-4 pb-2">
+              <span className="text-sm font-semibold text-slate-700">More</span>
+              <button
+                onClick={() => setMoreOpen(false)}
+                className="text-slate-400 active:text-slate-700 p-2 -mr-1"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="px-4 pb-6 space-y-1">
+              {secondaryNav.map(({ to, label, icon: Icon }) => {
+                const active = location.pathname === to;
+                const displayLabel = label === "Chat report" ? "Chat" : label;
+                return (
+                  <Link
+                    key={to}
+                    to={to}
+                    className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium ${
+                      active ? "bg-indigo-50 text-indigo-700" : "text-slate-600 active:bg-slate-100"
+                    }`}
+                  >
+                    <Icon size={18} />
+                    {displayLabel}
+                    {label === "Duplicates" && duplicateCount > 0 && (
+                      <span className="ml-auto bg-amber-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">
+                        {duplicateCount > 9 ? "9+" : duplicateCount}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+              <button
+                onClick={() => { setMoreOpen(false); onSync(); }}
+                disabled={syncing}
+                className="flex items-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-medium text-slate-600 active:bg-slate-100 disabled:opacity-50"
+              >
+                <RefreshCw size={18} className={syncing ? "animate-spin" : ""} />
+                {syncing ? "Syncing…" : "Sync Inbox"}
+              </button>
+              <button
+                onClick={onSignOut}
+                className="flex items-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-medium text-red-500 active:bg-red-50"
+              >
+                <LogOut size={18} />
+                Sign out
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Bottom tab bar */}
+      <nav className="fixed bottom-0 left-0 right-0 md:hidden bg-white border-t border-slate-200 flex z-50">
+        {primaryNav.map(({ to, label, icon: Icon }) => {
           const active = location.pathname === to;
-          const shortLabel = label === "Chat report" ? "Chat" : label;
           return (
             <Link
               key={to}
               to={to}
-              className={`flex-1 relative flex flex-col items-center justify-center py-2 min-h-[56px] text-xs ${
+              className={`flex-1 relative flex flex-col items-center justify-center py-2 min-h-[57px] text-xs ${
                 active ? "text-indigo-700" : "text-slate-500"
               }`}
             >
-              <Icon size={20} />
-              <span className="mt-1">{shortLabel}</span>
+              <Icon size={22} />
+              <span className="mt-1">{label}</span>
               {label === "Review" && pendingCount > 0 && (
-                <span className="absolute top-1 right-1/4 bg-red-500 text-white text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded-full leading-none">
+                <span className="absolute top-1.5 right-[calc(50%-18px)] bg-red-500 text-white text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded-full leading-none">
                   {pendingCount > 9 ? "9+" : pendingCount}
-                </span>
-              )}
-              {label === "Duplicates" && duplicateCount > 0 && (
-                <span className="absolute top-1 right-1/4 bg-amber-500 text-white text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded-full leading-none">
-                  {duplicateCount > 9 ? "9+" : duplicateCount}
                 </span>
               )}
             </Link>
           );
         })}
         <button
-          onClick={handleSync}
-          disabled={syncing}
-          className="flex-1 flex flex-col items-center justify-center py-2 min-h-[56px] text-xs text-slate-500 disabled:opacity-50"
+          onClick={() => setMoreOpen(v => !v)}
+          className={`flex-1 relative flex flex-col items-center justify-center py-2 min-h-[57px] text-xs ${
+            moreOpen ? "text-indigo-700" : "text-slate-500"
+          }`}
         >
-          <RefreshCw size={20} className={syncing ? "animate-spin" : ""} />
-          <span className="mt-1">{syncing ? "Syncing" : "Sync"}</span>
-        </button>
-        <button
-          onClick={() => signOut()}
-          className="flex-1 flex flex-col items-center justify-center py-2 min-h-[56px] text-xs text-slate-500"
-        >
-          <LogOut size={20} />
-          <span className="mt-1">Sign out</span>
+          <MoreHorizontal size={22} />
+          <span className="mt-1">More</span>
+          {hasMoreBadge && (
+            <span className="absolute top-1.5 right-[calc(50%-18px)] bg-amber-500 w-2 h-2 rounded-full" />
+          )}
         </button>
       </nav>
-    </div>
+    </>
   );
 }
